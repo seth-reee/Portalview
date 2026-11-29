@@ -50,6 +50,12 @@ ApplicationWindow {
             root.edit(entry)
             userField.forceActiveFocus()
         }
+        function onSessionError(connectionName, errorMessage) {
+            root.showMainMenu()
+            sessionErrorDialog.connectionName = connectionName
+            sessionErrorDialog.errorMessage = errorMessage
+            sessionErrorDialog.open()
+        }
     }
     Dialogs.FolderDialog {
         id: folderPicker
@@ -496,6 +502,28 @@ ApplicationWindow {
             RowLayout {
                 Item { Layout.fillWidth: true }
                 ActionButton { text: "Close"; onClicked: about.close() }
+            }
+        }
+    }
+    Dialog {
+        id: sessionErrorDialog
+        property string connectionName: ""
+        property string errorMessage: ""
+        objectName: "sessionErrorDialog"
+        anchors.centerIn: parent; implicitWidth: 460; modal: true; padding: 20
+        title: connectionName ? "Connection ended — " + connectionName : "Connection ended"
+        contentItem: ColumnLayout {
+            spacing: 12
+            Label {
+                objectName: "sessionErrorMessage"
+                text: sessionErrorDialog.errorMessage
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: theme.colors.foreground
+            }
+            RowLayout {
+                Item { Layout.fillWidth: true }
+                ActionButton { text: "Close"; onClicked: sessionErrorDialog.close() }
             }
         }
     }

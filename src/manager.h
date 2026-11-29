@@ -4,6 +4,7 @@
 #include <QVariantMap>
 #include <QProcess>
 #include <QHash>
+#include <QSet>
 #include <QUrl>
 class Manager : public QObject {
     Q_OBJECT
@@ -26,6 +27,7 @@ signals:
     void changed();
     void messageChanged();
     void importNeedsReview(QVariantMap entry);
+    void sessionError(QString connectionName, QString errorMessage);
 private:
     bool validateEntry(const QVariantMap &entry, QVariantMap &clean, bool requireUsername, QString &error) const;
     bool persist(const QVariantList &entries);
@@ -33,4 +35,5 @@ private:
     QVariantList m_entries;
     QString m_path, m_message;
     QHash<QString, QProcess*> m_sessions;
+    QSet<QString> m_disconnecting;
 };

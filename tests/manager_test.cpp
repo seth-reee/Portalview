@@ -57,6 +57,7 @@ private slots:
         QVERIFY(bytes.contains("/p:secret-test-value\n"));
         QVERIFY(bytes.contains("/v:[::1]:3389\n"));
         QVERIFY(bytes.contains("/wm-class:portalview\n"));
+        QVERIFY(bytes.contains("-sdl-connection-dialog\n"));
         QVERIFY(bytes.contains("-grab-keyboard\n"));
         QVERIFY(bytes.contains("+clipboard\n"));
         QVERIFY(bytes.contains("/audio-mode:2\n"));
@@ -168,7 +169,9 @@ private slots:
         QVERIFY(libraryPath.readAll().startsWith((runtime + "/lib").toUtf8()));
         QCOMPARE(qgetenv("LD_LIBRARY_PATH"), parentLibraryPath);
         QFile x11Input(root + "/x11-input"); QVERIFY(x11Input.open(QIODevice::ReadOnly));
-        QVERIFY(x11Input.readAll().contains("/p:private-runtime-secret\n"));
+        const QByteArray x11Bytes = x11Input.readAll();
+        QVERIFY(x11Bytes.contains("/p:private-runtime-secret\n"));
+        QVERIFY(!x11Bytes.contains("-sdl-connection-dialog\n"));
         QVERIFY(shortcuts.open(QIODevice::ReadOnly));
         QCOMPARE(shortcuts.readAll(), QByteArray("broken"));
         shortcuts.close();
@@ -289,6 +292,12 @@ private slots:
                       "could not resolve host");
         runWithOutput("#!/bin/sh\ncat >/dev/null\necho '[12:00:00:000] [1:2] [ERROR][com.freerdp.core] - ERRCONNECT_TLS_CONNECT_FAILED' >&2\nexit 131\n",
                       "certificate or TLS verification failed");
+        QSignalSpy errorSpy(&manager, &Manager::sessionError);
+        runWithOutput("#!/bin/sh\ncat >/dev/null\necho '[12:00:00:000] [1:2] [ERROR][com.freerdp.core] - ERRINFO_RPC_INITIATED_DISCONNECT [0x00000001]' >&2\nexit 131\n",
+                      "administrative tool");
+        QCOMPARE(errorSpy.count(), 1);
+        QCOMPARE(errorSpy.first().at(0).toString(), QString("Studio"));
+        QVERIFY(errorSpy.first().at(1).toString().contains("administrative tool"));
         runWithOutput("#!/bin/sh\ncat >/dev/null\necho '[12:00:00:000] [1:2] [ERROR][com.freerdp.core] - Custom server rejected session' >&2\nexit 12\n",
                       "Custom server rejected session");
     }

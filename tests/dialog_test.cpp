@@ -187,7 +187,7 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(editor, "close"));
         for (auto size : {QSize(1040, 650), QSize(760, 540)}) {
             window->resize(size);
-            for (const auto &name : {"connectionEditor", "passwordDialog", "deleteDialog", "aboutDialog"}) {
+            for (const auto &name : {"connectionEditor", "passwordDialog", "deleteDialog", "aboutDialog", "sessionErrorDialog"}) {
                 auto dialog = window->findChild<QObject*>(name);
                 QVERIFY2(dialog, name);
                 QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
@@ -199,6 +199,16 @@ private slots:
                 QTest::qWait(100);
             }
         }
+        window->hide();
+        emit manager.sessionError("Office", "FreeRDP session ended (code 131): disconnected by an administrative tool on the server (another session).");
+        QTRY_VERIFY(window->isVisible());
+        auto sessionErrorDialog = window->findChild<QObject*>("sessionErrorDialog");
+        QVERIFY(sessionErrorDialog);
+        QTRY_VERIFY(sessionErrorDialog->property("visible").toBool());
+        auto sessionErrorMessage = window->findChild<QObject*>("sessionErrorMessage");
+        QVERIFY(sessionErrorMessage);
+        QVERIFY(sessionErrorMessage->property("text").toString().contains("administrative tool"));
+        QVERIFY(QMetaObject::invokeMethod(sessionErrorDialog, "close"));
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QVERIFY(!tray.enabled());
         tray.setEnabled(true);

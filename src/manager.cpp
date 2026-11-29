@@ -72,7 +72,7 @@ QString extractErrorDetail(const QByteArray &output) {
         line.remove(logPrefix);
         line = line.simplified();
         if (line.isEmpty()) continue;
-        if (line.size() > 180) line = line.left(177) + "...";
+        if (line.size() > 300) line = line.left(297) + "...";
         if (isErrorLine) return line;
         if (fallback.isEmpty()) fallback = line;
     }
@@ -105,6 +105,12 @@ QString summarizeFreerdpFailure(const QByteArray &output, int code, QProcess::Ex
         || text.contains("Connection refused", Qt::CaseInsensitive)
         || text.contains("timeout", Qt::CaseInsensitive)) {
         return prefix + ": could not reach the remote host. Check the host, port, and firewall.";
+    }
+    if (text.contains("ERRINFO_RPC_INITIATED_DISCONNECT")) {
+        return prefix + ": disconnected by an administrative tool on the server (another session).";
+    }
+    if (text.contains("ERRINFO_DISCONNECTED_BY_OTHER_CONNECTION")) {
+        return prefix + ": disconnected because another user or session connected.";
     }
     const QString detail = extractErrorDetail(output);
     if (!detail.isEmpty()) return prefix + ": " + detail;
@@ -452,7 +458,12 @@ void Manager::connectTo(QString id, QString password) {
     }
     QString executable = runtime.isEmpty() ? QStandardPaths::findExecutable("sdl-freerdp3")
                                            : runtime + "/bin/xfreerdp3";
-    if (executable.isEmpty()) { report("Install the freerdp package to connect."); return; }
+    const QString connectionName = entry["name"].toString();
+    auto failLaunch = [this, &connectionName](const QString &msg) {
+        report(msg);
+        emit sessionError(connectionName, msg);
+    };
+    if (executable.isEmpty()) { failLaunch("Install the freerdp package to connect."); return; }
     // SDL FreeRDP defaults to Right Shift hotkeys, including D to disconnect.
     // Seed a safe default while respecting explicitly configured shortcuts.
     if (runtime.isEmpty()) {
@@ -461,36 +472,37 @@ void Manager::connectTo(QString id, QString password) {
         QJsonObject config;
         QFile configFile(configPath);
         if (configFile.exists()) {
-            if (!configFile.open(QIODevice::ReadOnly)) { report("Cannot read FreeRDP shortcut settings: " + configFile.errorString()); return; }
+            if (!configFile.open(QIODevice::ReadOnly)) { failLaunch("Cannot read FreeRDP shortcut settings: " + configFile.errorString()); return; }
             QJsonParseError error;
             const auto document = QJsonDocument::fromJson(configFile.readAll(), &error);
-            if (error.error != QJsonParseError::NoError || !document.isObject()) { report("FreeRDP shortcut settings are invalid; repair sdl-freerdp.json before connecting."); return; }
+            if (error.error != QJsonParseError::NoError || !document.isObject()) { failLaunch("FreeRDP shortcut settings are invalid; repair sdl-freerdp.json before connecting."); return; }
             config = document.object();
             configFile.close();
         }
         if (!config.contains("SDL_KeyModMask")) {
             config.insert("SDL_KeyModMask", QJsonArray {"KMOD_NONE"});
-            if (!QDir().mkpath(configDir)) { report("Cannot create FreeRDP settings directory."); return; }
+            if (!QDir().mkpath(configDir)) { failLaunch("Cannot create FreeRDP settings directory."); return; }
             QSaveFile output(configPath);
             const QByteArray data = QJsonDocument(config).toJson();
             if (!output.open(QIODevice::WriteOnly) || output.write(data) != data.size() || !output.commit()) {
-                report("Cannot save FreeRDP shortcut settings: " + output.errorString()); return;
+                failLaunch("Cannot save FreeRDP shortcut settings: " + output.errorString()); return;
             }
         }
     }
     const QString sharedFolder = entry.value("sharedFolder").toString().trimmed();
     if (!sharedFolder.isEmpty()) {
         if (!QDir::isAbsolutePath(sharedFolder) || sharedFolder.contains(',') || !QFileInfo(sharedFolder).isDir()) {
-            report("Shared folder is unavailable: " + sharedFolder);
+            failLaunch("Shared folder is unavailable: " + sharedFolder);
             return;
         }
     }
     QString host = entry["host"].toString();
     if (host.contains(':') && !(host.startsWith('[') && host.endsWith(']'))) host = "[" + host + "]";
     QStringList args {"/v:" + host + ":" + entry["port"].toString(), "/u:" + entry["username"].toString(), "/p:" + password,
-        "/t:Portalview — " + entry["name"].toString(), "/wm-class:portalview", "+dynamic-resolution", "/size:1280x800", "/timeout:10000", "/log-level:ERROR",
+        "/t:Portalview — " + connectionName, "/wm-class:portalview", "+dynamic-resolution", "/size:1280x800", "/timeout:10000", "/log-level:ERROR",
         entry["clipboard"].toBool() ? "+clipboard" : "-clipboard", entry["trustFirst"].toBool() ? "/cert:tofu" : "/cert:deny",
         entry.value("captureShortcuts", false).toBool() ? "+grab-keyboard" : "-grab-keyboard"};
+    if (runtime.isEmpty()) args << "-sdl-connection-dialog";
     const int desktopScale = entry.value("desktopScale", 0).toInt();
     if (desktopScale >= 100 && desktopScale <= 500)
         args << "/scale-desktop:" + QString::number(desktopScale) << "/scale-device:100";
@@ -516,6 +528,7 @@ void Manager::connectTo(QString id, QString password) {
     }
     process->setProcessEnvironment(environment);
     process->setProcessChannelMode(QProcess::MergedChannels);
+    m_disconnecting.remove(id);
     m_sessions.insert(id, process); emit changed();
     auto outputBuffer = std::make_shared<QByteArray>();
     connect(process, &QProcess::readyReadStandardOutput, process, [process, outputBuffer] {
@@ -523,15 +536,27 @@ void Manager::connectTo(QString id, QString password) {
         if (outputBuffer->size() > kMaxProcessOutputBytes)
             *outputBuffer = outputBuffer->right(kMaxProcessOutputBytes);
     });
-    connect(process, &QProcess::errorOccurred, this, [this, process, id](QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart) { m_sessions.remove(id); report("Could not start FreeRDP: " + process->errorString()); emit changed(); process->deleteLater(); }
+    connect(process, &QProcess::errorOccurred, this, [this, process, id, connectionName](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            m_sessions.remove(id);
+            m_disconnecting.remove(id);
+            const QString summary = "Could not start FreeRDP: " + process->errorString();
+            report(summary);
+            emit sessionError(connectionName, summary);
+            emit changed();
+            process->deleteLater();
+        }
     });
-    connect(process, qOverload<int,QProcess::ExitStatus>(&QProcess::finished), this, [this, process, id, outputBuffer](int code, QProcess::ExitStatus status) {
+    connect(process, qOverload<int,QProcess::ExitStatus>(&QProcess::finished), this, [this, process, id, connectionName, outputBuffer](int code, QProcess::ExitStatus status) {
         outputBuffer->append(process->readAllStandardOutput());
         if (outputBuffer->size() > kMaxProcessOutputBytes)
             *outputBuffer = outputBuffer->right(kMaxProcessOutputBytes);
+        const bool userDisconnected = m_disconnecting.remove(id);
         m_sessions.remove(id); emit changed();
-        report(status == QProcess::NormalExit && code == 0 ? "Session closed." : summarizeFreerdpFailure(*outputBuffer, code, status));
+        const bool cleanExit = userDisconnected || (status == QProcess::NormalExit && code == 0);
+        const QString summary = cleanExit ? "Session closed." : summarizeFreerdpFailure(*outputBuffer, code, status);
+        report(summary);
+        if (!cleanExit) emit sessionError(connectionName, summary);
         process->deleteLater();
     });
     auto input = std::shared_ptr<QByteArray>(
@@ -540,17 +565,18 @@ void Manager::connectTo(QString id, QString password) {
     password.fill(QChar(0));
     password.clear();
     for (auto &arg : args) { arg.fill(QChar(0)); arg.clear(); }
-    connect(process, &QProcess::started, this, [this, process, input, name = entry["name"].toString()] {
+    connect(process, &QProcess::started, this, [this, process, input, connectionName] {
         process->write(*input);
         input->fill(0);
         input->clear();
         process->closeWriteChannel();
-        report("FreeRDP running for " + name + ".");
+        report("FreeRDP running for " + connectionName + ".");
     });
-    report("Opening " + entry["name"].toString() + "…");
+    report("Opening " + connectionName + "…");
     process->start(executable, {"/args-from:stdin"});
 }
 void Manager::disconnectFrom(QString id) {
     auto process = m_sessions.value(id); if (!process) return;
+    m_disconnecting.insert(id);
     process->terminate(); QTimer::singleShot(2000, process, [process] { if (process->state() != QProcess::NotRunning) process->kill(); });
 }
