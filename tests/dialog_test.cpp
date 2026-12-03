@@ -19,6 +19,7 @@ private slots:
         Theme theme;
         Tray tray(&manager);
         QQmlApplicationEngine engine;
+        engine.addImageProvider(QStringLiteral("themed"), new ThemedIconProvider());
         engine.rootContext()->setContextProperty("manager", &manager);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("tray", &tray);

@@ -27,6 +27,9 @@ Tray::Tray(Manager *manager, QObject *parent) : QObject(parent), m_manager(manag
     m_available = QSystemTrayIcon::isSystemTrayAvailable();
     setEnabled(m_settings.value("tray/enabled", false).toBool());
 }
+void Tray::setIcon(const QIcon &icon) {
+    m_icon.setIcon(icon);
+}
 void Tray::setEnabled(bool enabled) {
     if (m_enabled == enabled) return;
     m_enabled = enabled;

@@ -49,25 +49,29 @@ int main(int argc, char **argv) {
         fprintf(stderr, "%s\n", qPrintable(instance.error()));
         return 1;
     }
-    app.setWindowIcon(QIcon(":/icons/portalview.png"));
     app.setDesktopFileName("portalview");
     QQuickStyle::setStyle("Basic");
     Manager manager;
     Theme theme;
-    auto applyMenuTheme = [&app, &theme] {
+    Tray tray(&manager);
+    auto applyTheme = [&app, &theme, &tray] {
         const auto colors = theme.colors();
+        const QIcon icon = theme.tintedIcon();
+        app.setWindowIcon(icon);
+        tray.setIcon(icon);
         app.setStyleSheet(QString("QMenu { background: %1; color: %2; border: 1px solid %3; padding: 5px; } "
                                  "QMenu::item { padding: 8px 20px; border-radius: 4px; } "
-                                 "QMenu::item:selected { background: %4; } "
-                                 "QMenu::item:disabled { color: %5; } "
+                                 "QMenu::item:selected { background: %4; color: %5; } "
+                                 "QMenu::item:disabled { background: transparent; color: %6; } "
                                  "QMenu::separator { height: 1px; background: %3; margin: 4px; }")
-                          .arg(colors["lighter_background"].toString(), colors["foreground"].toString(),
-                               colors["muted"].toString(), colors["selection"].toString(), colors["light_foreground"].toString()));
+                          .arg(colors["window"].toString(), colors["foreground"].toString(),
+                               colors["border"].toString(), colors["selection"].toString(),
+                               colors["selectionForeground"].toString(), colors["disabledForeground"].toString()));
     };
-    applyMenuTheme();
-    QObject::connect(&theme, &Theme::changed, &app, applyMenuTheme);
-    Tray tray(&manager);
+    applyTheme();
+    QObject::connect(&theme, &Theme::changed, &app, applyTheme);
     QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("themed"), new ThemedIconProvider());
     engine.rootContext()->setContextProperty("manager", &manager);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("tray", &tray);

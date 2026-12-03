@@ -13,6 +13,8 @@ public:
     bool enabled() const { return m_enabled; }
     bool canHide() const { return m_enabled && QSystemTrayIcon::isSystemTrayAvailable(); }
     void setEnabled(bool enabled);
+    void setIcon(const QIcon &icon);
+    QIcon icon() const { return m_icon.icon(); }
 signals:
     void enabledChanged();
     void availabilityChanged();

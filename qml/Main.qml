@@ -9,17 +9,27 @@ ApplicationWindow {
     minimumWidth: 760; minimumHeight: 540
     visible: true
     title: "Portalview"
-    color: theme.colors.background
+    color: theme.colors.panel
     font.pixelSize: 13
-    palette.window: theme.colors.background
-    palette.base: theme.colors.lighter_background
-    palette.button: theme.colors.lighter_background
-    palette.text: theme.colors.foreground
+    palette.window: theme.colors.panel
     palette.windowText: theme.colors.foreground
+    palette.base: theme.colors.background
+    palette.alternateBase: theme.colors.alternateBase
+    palette.text: theme.colors.foreground
+    palette.button: theme.colors.button
     palette.buttonText: theme.colors.foreground
     palette.highlight: theme.colors.selection
-    palette.highlightedText: theme.colors.foreground
-    palette.placeholderText: theme.colors.light_foreground
+    palette.highlightedText: theme.colors.selectionForeground
+    palette.brightText: theme.colors.brightText
+    palette.placeholderText: theme.colors.mutedForeground
+    palette.light: theme.colors.light
+    palette.midlight: theme.colors.midlight
+    palette.mid: theme.colors.border
+    palette.dark: theme.colors.dark
+    palette.shadow: theme.colors.shadow
+    palette.toolTipBase: theme.colors.background
+    palette.toolTipText: theme.colors.foreground
+    palette.link: theme.colors.accentText
     property string selectedId: ""
     onClosing: close => {
         if (tray.canHide) {
@@ -121,56 +131,69 @@ ApplicationWindow {
     component ActionButton: Button {
         id: control
         leftPadding: 12; rightPadding: 12; topPadding: 8; bottomPadding: 8
+        palette.buttonText: control.down ? theme.colors.selectionForeground : (control.enabled ? theme.colors.foreground : theme.colors.disabledForeground)
         background: Rectangle {
             radius: 6
-            color: control.down ? theme.colors.selection : theme.colors.lighter_background
+            color: control.down ? theme.colors.selection : theme.colors.button
             border.width: 1
-            border.color: control.hovered || control.activeFocus ? theme.colors.accent : theme.colors.muted
+            border.color: control.hovered || control.activeFocus ? theme.colors.accent : theme.colors.border
             opacity: control.enabled ? 1 : 0.5
         }
     }
     component EntryField: TextField {
         id: control
         padding: 9
+        color: theme.colors.foreground
+        placeholderTextColor: theme.colors.mutedForeground
+        selectionColor: theme.colors.selection
+        selectedTextColor: theme.colors.selectionForeground
         background: Rectangle {
-            radius: 6; color: theme.colors.lighter_background
-            border.color: control.activeFocus ? theme.colors.accent : theme.colors.muted
+            radius: 6; color: theme.colors.background
+            border.width: 1
+            border.color: control.activeFocus ? theme.colors.accent : theme.colors.border
         }
     }
     component GroupComboBox: ComboBox {
         id: control
         implicitHeight: 36
         leftPadding: 10; rightPadding: 30
-        palette.button: theme.colors.lighter_background
-        palette.base: theme.colors.lighter_background
-        palette.mid: theme.colors.selection
-        palette.dark: theme.colors.foreground
+        palette.button: theme.colors.button
+        palette.base: theme.colors.background
+        palette.text: theme.colors.foreground
+        palette.buttonText: control.down && !control.editable ? theme.colors.selectionForeground : theme.colors.foreground
+        palette.highlight: theme.colors.selection
+        palette.highlightedText: theme.colors.selectionForeground
+        palette.mid: theme.colors.border
+        palette.dark: theme.colors.dark
         background: Rectangle {
             radius: 6
-            color: control.down ? theme.colors.selection : theme.colors.lighter_background
-            border.color: control.hovered || control.activeFocus ? theme.colors.accent : theme.colors.muted
+            color: control.down && !control.editable ? theme.colors.selection : (control.editable ? theme.colors.background : theme.colors.button)
+            border.width: 1
+            border.color: control.hovered || control.activeFocus ? theme.colors.accent : theme.colors.border
         }
         indicator: Label {
             x: control.width - width - 10
             anchors.verticalCenter: parent.verticalCenter
             text: "⌄"; font.pixelSize: 18
-            color: theme.colors.foreground
+            color: control.down && !control.editable ? theme.colors.selectionForeground : theme.colors.foreground
         }
         delegate: ItemDelegate {
+            id: delegateItem
             required property int index
             width: control.width - 10
             height: 36
             text: control.textAt(index)
             highlighted: control.highlightedIndex === index
+            readonly property bool isHighlighted: delegateItem.highlighted || delegateItem.hovered
             contentItem: Label {
-                text: parent.text
-                color: theme.colors.foreground
+                text: delegateItem.text
+                color: delegateItem.isHighlighted ? theme.colors.selectionForeground : theme.colors.foreground
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
             }
             background: Rectangle {
                 radius: 4
-                color: parent.highlighted || parent.hovered ? theme.colors.selection : "transparent"
+                color: delegateItem.isHighlighted ? theme.colors.selection : "transparent"
             }
         }
         popup: Popup {
@@ -187,8 +210,9 @@ ApplicationWindow {
             }
             background: Rectangle {
                 radius: 6
-                color: theme.colors.lighter_background
-                border.color: theme.colors.muted
+                color: theme.colors.background
+                border.width: 1
+                border.color: theme.colors.border
             }
         }
     }
@@ -196,7 +220,8 @@ ApplicationWindow {
         anchors.fill: parent; anchors.margins: 20; spacing: 12
         RowLayout {
             Image {
-                source: "qrc:/icons/portalview.png"
+                objectName: "headerIcon"
+                source: theme.iconSource
                 sourceSize.width: 42; sourceSize.height: 42
                 Layout.preferredWidth: 42; Layout.preferredHeight: 42
                 fillMode: Image.PreserveAspectFit
@@ -230,11 +255,11 @@ ApplicationWindow {
         }
         Rectangle {
             Layout.fillWidth: true; Layout.fillHeight: true
-            color: theme.colors.background; radius: 6; border.color: theme.colors.muted
+            color: theme.colors.background; radius: 6; border.width: 1; border.color: theme.colors.border
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 1; spacing: 0
                 Rectangle {
-                    Layout.fillWidth: true; height: 39; color: theme.colors.lighter_background
+                    Layout.fillWidth: true; Layout.preferredHeight: 39; color: theme.colors.button
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
                         Label { text: "Name"; Layout.fillWidth: true; Layout.preferredWidth: 240 }
@@ -242,6 +267,10 @@ ApplicationWindow {
                         Label { text: "Host"; Layout.fillWidth: true; Layout.preferredWidth: 280 }
                         Label { text: "Username"; Layout.fillWidth: true; Layout.preferredWidth: 200 }
                         Label { text: "Session"; Layout.preferredWidth: 110 }
+                    }
+                    Rectangle {
+                        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                        height: 1; color: theme.colors.border; opacity: 0.45
                     }
                 }
                 ListView {
@@ -254,28 +283,30 @@ ApplicationWindow {
                     }
                     ScrollBar.vertical: ScrollBar {}
                     delegate: Rectangle {
+                        id: rowDelegate
                         required property var modelData
                         required property int index
+                        readonly property bool isSelected: root.selectedId === modelData.id
                         width: list.width; height: 46
-                        color: root.selectedId === modelData.id ? theme.colors.selection : (index % 2 ? theme.colors.lighter_background : theme.colors.background)
+                        color: isSelected ? theme.colors.selection : (index % 2 ? theme.colors.alternateBase : theme.colors.background)
                         RowLayout {
                             anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
-                            Label { text: modelData.name; elide: Text.ElideRight; Layout.fillWidth: true; Layout.preferredWidth: 240 }
-                            Label { text: modelData.group || "Ungrouped"; elide: Text.ElideRight; Layout.fillWidth: true; Layout.preferredWidth: 150 }
-                            Label { text: modelData.host + ":" + modelData.port; elide: Text.ElideRight; Layout.fillWidth: true; Layout.preferredWidth: 280 }
-                            Label { text: (modelData.domain ? modelData.domain + "\\" : "") + modelData.username; elide: Text.ElideRight; Layout.fillWidth: true; Layout.preferredWidth: 200 }
-                            Label { text: modelData.active ? "Open" : "Closed"; color: modelData.active ? theme.colors.accent : theme.colors.light_foreground; Layout.preferredWidth: 110 }
+                            Label { text: rowDelegate.modelData.name; color: rowDelegate.isSelected ? theme.colors.selectionForeground : theme.colors.foreground; elide: Text.ElideRight; Layout.fillWidth: true; Layout.preferredWidth: 240 }
+                            Label { text: rowDelegate.modelData.group || "Ungrouped"; color: rowDelegate.isSelected ? theme.colors.selectionForeground : theme.colors.foreground; elide: Text.ElideRight; Layout.fillWidth: true; Layout.preferredWidth: 150 }
+                            Label { text: rowDelegate.modelData.host + ":" + rowDelegate.modelData.port; color: rowDelegate.isSelected ? theme.colors.selectionForeground : theme.colors.foreground; elide: Text.ElideRight; Layout.fillWidth: true; Layout.preferredWidth: 280 }
+                            Label { text: (rowDelegate.modelData.domain ? rowDelegate.modelData.domain + "\\" : "") + rowDelegate.modelData.username; color: rowDelegate.isSelected ? theme.colors.selectionForeground : theme.colors.foreground; elide: Text.ElideRight; Layout.fillWidth: true; Layout.preferredWidth: 200 }
+                            Label { text: rowDelegate.modelData.active ? "Open" : "Closed"; font.bold: rowDelegate.modelData.active; color: rowDelegate.isSelected ? theme.colors.selectionForeground : (rowDelegate.modelData.active ? theme.colors.accentText : theme.colors.mutedForeground); Layout.preferredWidth: 110 }
                         }
                         MouseArea {
                             anchors.fill: parent
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             onClicked: mouse => {
-                                root.selectedId = parent.modelData.id
+                                root.selectedId = rowDelegate.modelData.id
                                 if (mouse.button === Qt.RightButton) entryMenu.popup()
                             }
                             onDoubleClicked: mouse => {
                                 if (mouse.button === Qt.LeftButton) {
-                                    root.selectedId = parent.modelData.id
+                                    root.selectedId = rowDelegate.modelData.id
                                     root.connectSelected()
                                 }
                             }
@@ -285,20 +316,20 @@ ApplicationWindow {
                         anchors.centerIn: parent
                         visible: list.count === 0
                         text: manager.connections.length ? "No matching connections." : "Add a connection to get started."
-                        color: theme.colors.light_foreground
+                        color: theme.colors.mutedForeground
                     }
                 }
             }
         }
         RowLayout {
-            Label { text: list.count + " / " + manager.connections.length + " connections"; color: theme.colors.light_foreground }
+            Label { text: list.count + " / " + manager.connections.length + " connections"; color: theme.colors.mutedForeground }
             Item { Layout.fillWidth: true }
             ActionButton { text: "Edit"; enabled: !!root.selected; onClicked: root.edit(root.selected) }
             ActionButton { text: "Delete…"; enabled: !!root.selected && !root.selected.active; onClicked: deletion.open() }
             ActionButton { text: "Disconnect"; enabled: !!root.selected && root.selected.active; onClicked: manager.disconnectFrom(root.selectedId) }
             ActionButton { text: "Connect"; enabled: !!root.selected && !root.selected.active; onClicked: root.connectSelected() }
         }
-        Label { text: manager.message || "Ready"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.colors.light_foreground }
+        Label { text: manager.message || "Ready"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.colors.mutedForeground }
     }
     Menu {
         id: entryMenu
@@ -306,8 +337,9 @@ ApplicationWindow {
         implicitWidth: 180
         padding: 5
         background: Rectangle {
-            radius: 6; color: theme.colors.lighter_background
-            border.color: theme.colors.muted
+            radius: 6; color: theme.colors.panel
+            border.width: 1
+            border.color: theme.colors.border
         }
         MenuItem {
             id: editMenuItem
@@ -319,7 +351,7 @@ ApplicationWindow {
             onTriggered: root.edit(root.selected)
             contentItem: Label {
                 text: editMenuItem.text
-                color: theme.colors.foreground
+                color: editMenuItem.highlighted ? theme.colors.selectionForeground : (editMenuItem.enabled ? theme.colors.foreground : theme.colors.disabledForeground)
                 verticalAlignment: Text.AlignVCenter
             }
             background: Rectangle {
@@ -356,7 +388,7 @@ ApplicationWindow {
                 onActivated: editText = currentText
                 Accessible.name: "Group"
             }
-            Label { text: "Choose a group or type a new name. Leave blank for Ungrouped."; Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.colors.light_foreground }
+            Label { text: "Choose a group or type a new name. Leave blank for Ungrouped."; Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.colors.mutedForeground }
             RowLayout {
                 ColumnLayout { Layout.fillWidth: true; Label { text: "Host" } EntryField { id: hostField; objectName: "hostField"; Layout.fillWidth: true; placeholderText: "Hostname or IP address" } }
                 ColumnLayout { Label { text: "Port" } SpinBox { id: portField; from: 1; to: 65535; value: 3389; editable: true } }
@@ -374,7 +406,7 @@ ApplicationWindow {
             }
             Label {
                 text: "Shares a local folder as a network drive inside the remote session. Applies when you reconnect."
-                Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.colors.light_foreground
+                Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.colors.mutedForeground
             }
             CheckBox { id: clipboard; text: "Share clipboard" }
             CheckBox { id: fullscreen; text: "Open fullscreen" }
@@ -382,7 +414,7 @@ ApplicationWindow {
             Switch { id: captureShortcuts; objectName: "captureShortcutsToggle"; text: "Capture desktop shortcuts" }
             Label {
                 text: "Off: desktop shortcuts such as Super+T stay local. Copy/paste and other shortcuts your desktop does not intercept still reach the remote app. Turn on to send desktop shortcuts to the remote session. Applies when you reconnect."
-                Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.colors.light_foreground
+                Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.colors.mutedForeground
             }
             Label { text: "Audio redirection" }
             GroupComboBox {
@@ -396,7 +428,7 @@ ApplicationWindow {
             Switch { id: microphone; objectName: "microphoneToggle"; text: "Redirect microphone" }
             Label {
                 text: "Controls where remote audio plays and whether your local microphone is forwarded. Applies when you reconnect."
-                Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.colors.light_foreground
+                Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.colors.mutedForeground
             }
             Label { text: "Desktop scaling" }
             GroupComboBox {
@@ -409,15 +441,15 @@ ApplicationWindow {
             }
             Label {
                 text: "Increase text and control sizes on high-resolution displays; try 200%. Auto-resize stays enabled. Save and reconnect to apply; server support is required."
-                Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.colors.light_foreground
+                Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.colors.mutedForeground
             }
             Switch { id: performance; text: "Performance mode" }
             Label {
                 text: "Uses modem connection settings and 16-bit color; disables wallpaper, themes, font smoothing, composition, full window dragging and menu animations. Applies on the next connection."
-                Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.colors.light_foreground
+                Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.colors.mutedForeground
             }
             CheckBox { id: trust; text: "Trust certificate on first connection" }
-            Label { text: "When enabled, FreeRDP remembers the first certificate and rejects changes. Otherwise a trusted certificate is required."; Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.colors.light_foreground }
+            Label { text: "When enabled, FreeRDP remembers the first certificate and rejects changes. Otherwise a trusted certificate is required."; Layout.fillWidth: true; wrapMode: Text.Wrap; color: theme.colors.mutedForeground }
             Label { objectName: "editorErrorLabel"; text: editor.errorMessage; visible: text.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap }
             RowLayout {
                 Item { Layout.fillWidth: true }
@@ -448,7 +480,7 @@ ApplicationWindow {
             width: parent.width
             Label { text: "Password" }
             EntryField { id: passwordField; Layout.fillWidth: true; echoMode: TextInput.Password; onAccepted: passwordDialog.accept() }
-            Label { text: "Passwords are used for this session only."; color: theme.colors.light_foreground }
+            Label { text: "Passwords are used for this session only."; color: theme.colors.mutedForeground }
         }
         onAccepted: { manager.connectTo(connectionId, passwordField.text); passwordField.clear() }
         onRejected: passwordField.clear()
@@ -467,7 +499,8 @@ ApplicationWindow {
         contentItem: ColumnLayout {
             spacing: 10
             Image {
-                source: "qrc:/icons/portalview.png"
+                objectName: "aboutIcon"
+                source: theme.iconSource
                 sourceSize.width: 72; sourceSize.height: 72
                 Layout.preferredWidth: 72; Layout.preferredHeight: 72
                 fillMode: Image.PreserveAspectFit
@@ -477,7 +510,7 @@ ApplicationWindow {
             Label {
                 text: "Created by seth-reee · <a href=\"https://github.com/seth-reee\">GitHub profile</a>"
                 textFormat: Text.RichText
-                linkColor: theme.colors.accent
+                linkColor: theme.colors.accentText
                 onLinkActivated: link => Qt.openUrlExternally(link)
             }
             Label { text: "MIT License · Copyright © 2026 seth-reee" }
@@ -485,8 +518,9 @@ ApplicationWindow {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 clip: true
                 background: Rectangle {
-                    color: theme.colors.lighter_background
-                    border.color: theme.colors.muted; radius: 6
+                    color: theme.colors.background
+                    border.width: 1
+                    border.color: theme.colors.border; radius: 6
                 }
                 TextArea {
                     objectName: "aboutLicenseText"
@@ -495,6 +529,8 @@ ApplicationWindow {
                     textFormat: TextEdit.PlainText
                     wrapMode: TextEdit.Wrap
                     color: theme.colors.foreground
+                    selectionColor: theme.colors.selection
+                    selectedTextColor: theme.colors.selectionForeground
                     padding: 10
                     background: null
                 }

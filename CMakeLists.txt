@@ -43,6 +43,12 @@ if(BUILD_TESTING)
     target_compile_definitions(portalview_ui_tests PRIVATE PORTALVIEW_QML_PATH="${CMAKE_CURRENT_SOURCE_DIR}/qml/Main.qml")
     add_test(NAME dialogs COMMAND portalview_ui_tests)
     set_tests_properties(dialogs PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;XDG_DATA_HOME=${CMAKE_BINARY_DIR}/test-data;XDG_CONFIG_HOME=${CMAKE_BINARY_DIR}/test-data/config")
+    qt_add_executable(portalview_theme_tests tests/theme_test.cpp src/theme.h)
+    qt_add_resources(portalview_theme_tests "icons" PREFIX "/icons" FILES Portalview.png)
+    target_include_directories(portalview_theme_tests PRIVATE src)
+    target_link_libraries(portalview_theme_tests PRIVATE Qt6::Test Qt6::Quick Qt6::Widgets)
+    add_test(NAME theme COMMAND portalview_theme_tests)
+    set_tests_properties(theme PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
 # Optional private runtime staged by packaging/install-private-freerdp.sh.
