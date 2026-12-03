@@ -1,5 +1,5 @@
 pkgname=portalview
-pkgver=0.1.8
+pkgver=0.1.9
 pkgrel=1
 pkgdesc='Qt Quick remote desktop connection manager for Omarchy'
 arch=('x86_64' 'aarch64')
@@ -11,7 +11,7 @@ makedepends=('cmake' 'ninja' 'gcc')
 options=('!debug')
 # SRCDEST can hold the pinned archive before the release is published.
 source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
-sha256sums=('f072b90520be6fc9227969a33b1ba6103464016972cebea7d0234ad38db58bf9')
+sha256sums=('034eb684028a90aa963df53a74114b6411285d95d03734dd7b9ed8de80d8efd8')
 
 build() {
   cmake -S "$srcdir/Portalview-$pkgver" -B "build-$pkgver" -G Ninja \
